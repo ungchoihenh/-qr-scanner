@@ -1,1 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Scanner</title>
 
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    h2 {
+      margin-bottom: 20px;
+    }
+
+    #reader {
+      width: 100%;
+      max-width: 420px;
+      margin: auto;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    button {
+      font-size: 20px;
+      padding: 14px 30px;
+      margin: 15px 0;
+      border: none;
+      border-radius: 10px;
+      background: #007aff;
+      color: white;
+    }
+
+    #status {
+      font-size: 20px;
+      font-weight: bold;
+      margin-top: 15px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Quét QR sản phẩm</h2>
+
+  <button id="startButton" onclick="startScanner()">
+    📷 BẮT ĐẦU QUÉT
+  </button>
+
+  <div id="reader"></div>
+
+  <div id="status">
+    Chưa bật camera
+  </div>
+
+<script>
+
+let scanner = null;
+let scanning = false;
+
+function startScanner() {
+
+  if (scanning) return;
+
+  document.getElementById("status").innerText =
+    "Đang mở camera...";
+
+  scanner = new Html5Qrcode("reader");
+
+  scanner.start(
+    { facingMode: "environment" },
+
+    {
+      fps: 10,
+      qrbox: {
+        width: 250,
+        height: 250
+      }
+    },
+
+    function(decodedText) {
+
+      document.getElementById("status").innerText =
+        "Đã quét: " + decodedText;
+
+      // Tạm thời chỉ đọc và hiện QR.
+      // Bước tiếp theo chúng ta sẽ nối vào Google Sheet.
+
+      console.log(decodedText);
+
+    },
+
+    function(errorMessage) {
+      // Không cần hiện lỗi khi camera đang tìm QR
+    }
+
+  ).then(function() {
+
+    scanning = true;
+
+    document.getElementById("status").innerText =
+      "📷 Đang chờ quét QR...";
+
+    document.getElementById("startButton").style.display =
+      "none";
+
+  }).catch(function(error) {
+
+    document.getElementById("status").innerText =
+      "❌ Không mở được camera: " + error;
+
+  });
+}
+
+</script>
+
+</body>
+</html>
