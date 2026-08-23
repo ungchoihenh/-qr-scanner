@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QR & Barcode Scanner</title>
 
-  <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
+  <script src="https://unpkg.com/@zxing/browser@0.1.5"></script>
 
   <style>
     body {
@@ -40,7 +40,6 @@
       font-size: 18px;
       border-radius: 8px;
       border: none;
-      cursor: pointer;
     }
 
     #result {
@@ -62,7 +61,7 @@
     <video id="video" playsinline></video>
   </div>
 
-  <button id="startButton">Mở Camera</button>
+  <button id="start">Mở Camera</button>
 
   <div id="result">
     Sẵn sàng quét...
@@ -72,7 +71,7 @@
     const codeReader = new ZXingBrowser.BrowserMultiFormatReader();
 
     const video = document.getElementById("video");
-    const startButton = document.getElementById("startButton");
+    const startButton = document.getElementById("start");
     const result = document.getElementById("result");
 
     let controls = null;
@@ -100,11 +99,11 @@
           }
         );
 
-        result.innerText = "Đang quét...";
+        result.innerText = "Đang quét QR hoặc mã vạch...";
 
       } catch (error) {
 
-        console.error(error);
+        console.log(error);
 
         result.innerText =
           "Không thể mở camera.";
