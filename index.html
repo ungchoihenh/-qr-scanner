@@ -17,7 +17,7 @@
     }
 
     h1 {
-      margin-bottom: 20px;
+      margin-bottom: 15px;
     }
 
     #reader {
@@ -35,15 +35,17 @@
     }
 
     button {
-      margin-top: 15px;
-      padding: 12px 25px;
-      font-size: 18px;
+      margin: 8px 4px;
+      padding: 12px 20px;
+      font-size: 17px;
       border-radius: 8px;
       border: none;
+      background: #007aff;
+      color: white;
     }
 
     #result {
-      margin-top: 20px;
+      margin-top: 15px;
       padding: 15px;
       background: white;
       border-radius: 10px;
@@ -61,7 +63,11 @@
     <video id="video" playsinline></video>
   </div>
 
-  <button id="start">Mở Camera</button>
+  <div>
+    <button id="start">Mở Camera</button>
+    <button id="zoomOut">− Zoom</button>
+    <button id="zoomIn">+ Zoom</button>
+  </div>
 
   <div id="result">
     Sẵn sàng quét...
@@ -71,16 +77,64 @@
     const codeReader = new ZXingBrowser.BrowserMultiFormatReader();
 
     const video = document.getElementById("video");
-    const startButton = document.getElementById("start");
     const result = document.getElementById("result");
+    const startButton = document.getElementById("start");
+    const zoomInButton = document.getElementById("zoomIn");
+    const zoomOutButton = document.getElementById("zoomOut");
 
     let controls = null;
+    let track = null;
+    let currentZoom = 1;
+    let lastResult = "";
+    let lastScanTime = 0;
+
+    // Âm thanh beep
+    let audioContext = null;
+
+    function beep() {
+      try {
+        if (!audioContext) {
+          audioContext = new (window.AudioContext ||
+                              window.webkitAudioContext)();
+        }
+
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        oscillator.frequency.value = 1000;
+        oscillator.type = "sine";
+
+        gain.gain.value = 0.15;
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.start();
+
+        setTimeout(() => {
+          oscillator.stop();
+        }, 120);
+      } catch (e) {
+        console.log("Beep unavailable");
+      }
+    }
+
+    // Rung điện thoại
+    function vibrate() {
+      if (navigator.vibrate) {
+        navigator.vibrate(120);
+      }
+    }
 
     startButton.addEventListener("click", async () => {
 
       result.innerText = "Đang mở camera...";
 
       try {
+
+        if (audioContext && audioContext.state === "suspended") {
+          await audioContext.resume();
+        }
 
         controls = await codeReader.decodeFromConstraints(
           {
@@ -92,14 +146,61 @@
           (scanResult, error) => {
 
             if (scanResult) {
-              result.innerText =
-                "Result: " + scanResult.getText();
+
+              const text = scanResult.getText();
+              const now = Date.now();
+
+              // Không báo liên tục cùng một mã
+              if (
+                text === lastResult &&
+                now - lastScanTime < 2000
+              ) {
+                return;
+              }
+
+              lastResult = text;
+              lastScanTime = now;
+
+              result.innerText = "Result: " + text;
+
+              beep();
+              vibrate();
             }
 
           }
         );
 
-        result.innerText = "Đang quét QR hoặc mã vạch...";
+        // Lấy camera track để điều khiển zoom
+        try {
+          const stream = video.srcObject;
+
+          if (stream) {
+            const tracks = stream.getVideoTracks();
+
+            if (tracks.length > 0) {
+              track = tracks[0];
+
+              const capabilities =
+                track.getCapabilities();
+
+              if (capabilities.zoom) {
+                currentZoom =
+                  capabilities.zoom.min || 1;
+
+                await track.applyConstraints({
+                  advanced: [
+                    { zoom: currentZoom }
+                  ]
+                });
+              }
+            }
+          }
+        } catch (e) {
+          console.log("Zoom not available");
+        }
+
+        result.innerText =
+          "Đang quét QR hoặc mã vạch...";
 
       } catch (error) {
 
@@ -108,6 +209,80 @@
         result.innerText =
           "Không thể mở camera.";
 
+      }
+
+    });
+
+    // Zoom +
+    zoomInButton.addEventListener("click", async () => {
+
+      if (!track) return;
+
+      try {
+
+        const capabilities =
+          track.getCapabilities();
+
+        if (!capabilities.zoom) {
+          result.innerText =
+            "Camera này không hỗ trợ Zoom.";
+          return;
+        }
+
+        const maxZoom = capabilities.zoom.max || 3;
+        const step = 0.5;
+
+        currentZoom = Math.min(
+          currentZoom + step,
+          maxZoom
+        );
+
+        await track.applyConstraints({
+          advanced: [
+            { zoom: currentZoom }
+          ]
+        });
+
+        result.innerText =
+          "Zoom: " + currentZoom.toFixed(1) + "×";
+
+      } catch (e) {
+        console.log(e);
+      }
+
+    });
+
+    // Zoom -
+    zoomOutButton.addEventListener("click", async () => {
+
+      if (!track) return;
+
+      try {
+
+        const capabilities =
+          track.getCapabilities();
+
+        if (!capabilities.zoom) return;
+
+        const minZoom = capabilities.zoom.min || 1;
+        const step = 0.5;
+
+        currentZoom = Math.max(
+          currentZoom - step,
+          minZoom
+        );
+
+        await track.applyConstraints({
+          advanced: [
+            { zoom: currentZoom }
+          ]
+        });
+
+        result.innerText =
+          "Zoom: " + currentZoom.toFixed(1) + "×";
+
+      } catch (e) {
+        console.log(e);
       }
 
     });
