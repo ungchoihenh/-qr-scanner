@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barcode Test</title>
+
+  <script src="https://unpkg.com/@zxing/browser@0.1.5"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px;
+    }
+
+    video {
+      width: 100%;
+      max-width: 500px;
+    }
+
+    button {
+      padding: 12px 25px;
+      font-size: 18px;
+      margin: 15px;
+    }
+
+    #result {
+      font-size: 20px;
+      margin-top: 20px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>Barcode Test</h1>
+
+  <video id="video" playsinline></video>
+
+  <br>
+
+  <button id="start">Mở Camera</button>
+
+  <div id="result">
+    Chưa quét
+  </div>
+
+  <script>
+    const codeReader = new ZXingBrowser.BrowserMultiFormatReader();
+
+    document.getElementById("start").addEventListener("click", async () => {
+
+      const video = document.getElementById("video");
+      const result = document.getElementById("result");
+
+      result.innerText = "Đang mở camera...";
+
+      try {
+
+        await codeReader.decodeFromConstraints(
+          {
+            video: {
+              facingMode: { ideal: "environment" }
+            }
+          },
+          video,
+          (scanResult, error) => {
+
+            if (scanResult) {
+              result.innerText =
+                "Mã: " + scanResult.getText();
+            }
+
+          }
+        );
+
+        result.innerText = "Đang quét mã vạch...";
+
+      } catch (error) {
+
+        console.log(error);
+
+        result.innerText =
+          "Không mở được camera";
+
+      }
+
+    });
+  </script>
+
+</body>
+</html>
