@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>QR & Barcode Scanner</title>
 
-  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <script src="https://unpkg.com/@zxing/browser@0.2.1"></script>
 
   <style>
     body {
@@ -25,8 +25,22 @@
       max-width: 500px;
       margin: auto;
       background: white;
-      padding: 10px;
       border-radius: 10px;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      display: block;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 12px 25px;
+      font-size: 18px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
     }
 
     #result {
@@ -44,63 +58,59 @@
 
   <h1>QR & Barcode Scanner</h1>
 
-  <div id="reader"></div>
+  <div id="reader">
+    <video id="video" playsinline></video>
+  </div>
+
+  <button id="startButton">Mở Camera</button>
 
   <div id="result">
-    Đang mở camera...
+    Sẵn sàng quét...
   </div>
 
   <script>
-    function onScanSuccess(decodedText, decodedResult) {
-      document.getElementById("result").innerText =
-        "Result: " + decodedText;
-    }
+    const codeReader = new ZXingBrowser.BrowserMultiFormatReader();
 
-    function onScanFailure(error) {
-      // Không hiển thị lỗi liên tục
-    }
+    const video = document.getElementById("video");
+    const startButton = document.getElementById("startButton");
+    const result = document.getElementById("result");
 
-    const scanner = new Html5Qrcode("reader", {
-  formatsToSupport: [
-    Html5QrcodeSupportedFormats.QR_CODE,
-    Html5QrcodeSupportedFormats.EAN_13,
-    Html5QrcodeSupportedFormats.EAN_8,
-    Html5QrcodeSupportedFormats.UPC_A,
-    Html5QrcodeSupportedFormats.UPC_E,
-    Html5QrcodeSupportedFormats.CODE_128,
-    Html5QrcodeSupportedFormats.CODE_39,
-    Html5QrcodeSupportedFormats.CODE_93,
-    Html5QrcodeSupportedFormats.ITF,
-    Html5QrcodeSupportedFormats.CODABAR
-  ]
-});
+    let controls = null;
 
-    const config = {
-      fps: 10,
-      qrbox: {
-        width: 280,
-        height: 180
-      },
-      formatsToSupport: [
-        Html5QrcodeSupportedFormats.QR_CODE,
-        Html5QrcodeSupportedFormats.CODE_128,
-        Html5QrcodeSupportedFormats.CODE_39,
-        Html5QrcodeSupportedFormats.CODE_93,
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.UPC_A,
-        Html5QrcodeSupportedFormats.UPC_E
-      ]
-    };
+    startButton.addEventListener("click", async () => {
 
-    scanner.start(
-      { facingMode: "environment" },
-      config,
-      onScanSuccess,
-      onScanFailure
-    ).catch(function(error) {
-      document.getElementById("result").innerText =
-        "Không thể mở camera: " + error;
+      result.innerText = "Đang mở camera...";
+
+      try {
+
+        controls = await codeReader.decodeFromConstraints(
+          {
+            video: {
+              facingMode: { ideal: "environment" }
+            }
+          },
+          video,
+          (scanResult, error) => {
+
+            if (scanResult) {
+              result.innerText =
+                "Result: " + scanResult.getText();
+            }
+
+          }
+        );
+
+        result.innerText = "Đang quét...";
+
+      } catch (error) {
+
+        console.error(error);
+
+        result.innerText =
+          "Không thể mở camera.";
+
+      }
+
     });
   </script>
 
