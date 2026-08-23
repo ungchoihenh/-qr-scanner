@@ -119,6 +119,8 @@
             lastScanTime = now;
 
             result.innerText = "Result: " + text;
+            if (navigator.vibrate) {
+              navigator.vibrate(120);
           }
         );
 
