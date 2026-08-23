@@ -78,112 +78,68 @@
 
     const video = document.getElementById("video");
     const result = document.getElementById("result");
-    const startButton = document.getElementById("start");
-    const zoomInButton = document.getElementById("zoomIn");
-    const zoomOutButton = document.getElementById("zoomOut");
 
     let controls = null;
     let track = null;
     let currentZoom = 1;
+
     let lastResult = "";
     let lastScanTime = 0;
 
-    // Âm thanh beep
-    let audioContext = null;
-
-    function beep() {
-      try {
-        if (!audioContext) {
-          audioContext = new (window.AudioContext ||
-                              window.webkitAudioContext)();
-        }
-
-        const oscillator = audioContext.createOscillator();
-        const gain = audioContext.createGain();
-
-        oscillator.frequency.value = 1000;
-        oscillator.type = "sine";
-
-        gain.gain.value = 0.15;
-
-        oscillator.connect(gain);
-        gain.connect(audioContext.destination);
-
-        oscillator.start();
-
-        setTimeout(() => {
-          oscillator.stop();
-        }, 120);
-      } catch (e) {
-        console.log("Beep unavailable");
-      }
-    }
-
-    // Rung điện thoại
-    function vibrate() {
-      if (navigator.vibrate) {
-        navigator.vibrate(120);
-      }
-    }
-
-    startButton.addEventListener("click", async () => {
+    document.getElementById("start").addEventListener("click", async () => {
 
       result.innerText = "Đang mở camera...";
 
       try {
 
-        if (audioContext && audioContext.state === "suspended") {
-          await audioContext.resume();
-        }
-
         controls = await codeReader.decodeFromConstraints(
           {
             video: {
-              facingMode: { ideal: "environment" }
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
             }
           },
           video,
           (scanResult, error) => {
 
-            if (scanResult) {
+            if (!scanResult) return;
 
-              const text = scanResult.getText();
-              const now = Date.now();
+            const text = scanResult.getText();
+            const now = Date.now();
 
-              // Không báo liên tục cùng một mã
-              if (
-                text === lastResult &&
-                now - lastScanTime < 2000
-              ) {
-                return;
-              }
-
-              lastResult = text;
-              lastScanTime = now;
-
-              result.innerText = "Result: " + text;
-
-              beep();
-              vibrate();
+            if (
+              text === lastResult &&
+              now - lastScanTime < 1500
+            ) {
+              return;
             }
 
+            lastResult = text;
+            lastScanTime = now;
+
+            result.innerText = "Result: " + text;
           }
         );
 
-        // Lấy camera track để điều khiển zoom
+        // Lấy camera track để Zoom
         try {
+
           const stream = video.srcObject;
 
           if (stream) {
+
             const tracks = stream.getVideoTracks();
 
             if (tracks.length > 0) {
+
               track = tracks[0];
 
               const capabilities =
                 track.getCapabilities();
 
               if (capabilities.zoom) {
+
                 currentZoom =
                   capabilities.zoom.min || 1;
 
@@ -195,8 +151,9 @@
               }
             }
           }
+
         } catch (e) {
-          console.log("Zoom not available");
+          console.log("Zoom unavailable");
         }
 
         result.innerText =
@@ -214,7 +171,7 @@
     });
 
     // Zoom +
-    zoomInButton.addEventListener("click", async () => {
+    document.getElementById("zoomIn").addEventListener("click", async () => {
 
       if (!track) return;
 
@@ -225,11 +182,13 @@
 
         if (!capabilities.zoom) {
           result.innerText =
-            "Camera này không hỗ trợ Zoom.";
+            "Camera không hỗ trợ Zoom.";
           return;
         }
 
-        const maxZoom = capabilities.zoom.max || 3;
+        const maxZoom =
+          capabilities.zoom.max || 3;
+
         const step = 0.5;
 
         currentZoom = Math.min(
@@ -253,7 +212,7 @@
     });
 
     // Zoom -
-    zoomOutButton.addEventListener("click", async () => {
+    document.getElementById("zoomOut").addEventListener("click", async () => {
 
       if (!track) return;
 
@@ -264,7 +223,9 @@
 
         if (!capabilities.zoom) return;
 
-        const minZoom = capabilities.zoom.min || 1;
+        const minZoom =
+          capabilities.zoom.min || 1;
+
         const step = 0.5;
 
         currentZoom = Math.max(
