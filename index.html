@@ -20,21 +20,21 @@
       margin-bottom: 15px;
     }
 
-   #reader {
-  width: 100%;
-  max-width: 500px;
-  margin: auto;
-  background: black;
-  border-radius: 10px;
-  overflow: hidden;
-}
+    #reader {
+      width: 100%;
+      max-width: 500px;
+      margin: auto;
+      background: black;
+      border-radius: 10px;
+      overflow: hidden;
+    }
 
-video {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  display: block;
-  object-fit: cover;
-}
+    video {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: block;
+      object-fit: cover;
+    }
 
     button {
       margin-top: 15px;
@@ -46,13 +46,41 @@ video {
       color: white;
     }
 
-    #result {
-      margin-top: 15px;
+    #reset {
+      background: #ff3b30;
+      width: 100%;
+      max-width: 500px;
+      margin-top: 12px;
+    }
+
+    .resultBox {
+      width: 100%;
+      max-width: 500px;
+      margin: 15px auto 0;
+    }
+
+    .resultLine {
+      min-height: 25px;
       padding: 15px;
       background: white;
       border-radius: 10px;
       word-break: break-all;
       font-size: 18px;
+      margin-bottom: 10px;
+    }
+
+    #line1 {
+      font-weight: bold;
+    }
+
+    #line2 {
+      font-weight: bold;
+    }
+
+    #status {
+      margin-top: 10px;
+      font-size: 15px;
+      color: #555;
     }
   </style>
 </head>
@@ -67,34 +95,72 @@ video {
 
   <button id="start">Mở Camera</button>
 
-  <div id="result">
-    Sẵn sàng quét...
+  <div class="resultBox">
+
+    <div id="line1" class="resultLine">
+      Sản phẩm mẫu: Chưa có
+    </div>
+
+    <div id="line2" class="resultLine">
+      <!-- Kết quả cùng đơn sẽ hiện ở đây -->
+    </div>
+
+    <button id="reset">
+      RESET
+    </button>
+
+    <div id="status">
+      Sẵn sàng quét...
+    </div>
+
   </div>
 
   <script>
+
     const codeReader =
       new ZXingBrowser.BrowserMultiFormatReader();
 
     const video =
       document.getElementById("video");
 
-    const result =
-      document.getElementById("result");
+    const line1 =
+      document.getElementById("line1");
+
+    const line2 =
+      document.getElementById("line2");
+
+    const status =
+      document.getElementById("status");
+
+    const resetButton =
+      document.getElementById("reset");
 
     let track = null;
 
     let lastResult = "";
     let lastScanTime = 0;
 
+    // Mã sản phẩm mẫu dùng để so sánh
+    let sampleProduct = "";
+
+    // Timer tự xóa dòng 2
+    let line2Timer = null;
+
     // Beep
     let audioContext = null;
 
     function beep() {
+
       try {
+
         if (!audioContext) {
+
           audioContext =
-            new (window.AudioContext ||
-            window.webkitAudioContext)();
+            new (
+              window.AudioContext ||
+              window.webkitAudioContext
+            )();
+
         }
 
         const oscillator =
@@ -109,7 +175,9 @@ video {
         gain.gain.value = 0.15;
 
         oscillator.connect(gain);
-        gain.connect(audioContext.destination);
+        gain.connect(
+          audioContext.destination
+        );
 
         oscillator.start();
 
@@ -118,129 +186,324 @@ video {
         }, 120);
 
       } catch (e) {
-        console.log("Beep unavailable");
+
+        console.log(
+          "Beep unavailable"
+        );
+
       }
+
     }
 
-    document.getElementById("start")
-      .addEventListener("click", async () => {
 
-        result.innerText = "Đang mở camera...";
+    // =========================================
+    // LẤY MÃ SẢN PHẨM
+    // =========================================
+    function getProductCode(text) {
 
-        try {
+      /*
+        Ví dụ:
 
-          if (audioContext &&
-              audioContext.state === "suspended") {
-            await audioContext.resume();
-          }
+        F260824VDO6K-02-1
 
-          await codeReader.decodeFromConstraints(
-            {
-              video: {
-                facingMode: {
-                  ideal: "environment"
-                },
-                width: {
-                  ideal: 1280
-                },
-                height: {
-                  ideal: 720
-                }
-              }
-            },
-            video,
-            (scanResult, error) => {
+        F       = ký hiệu
+        260824  = ngày, bỏ qua
+        VDO6K   = mã sản phẩm
+        -02-1   = thông tin sản phẩm, bỏ qua
 
-              if (!scanResult) return;
+        Kết quả:
+        VDO6K
+      */
 
-              const text =
-                scanResult.getText();
+      const firstPart =
+        text.split("-")[0];
 
-              const now = Date.now();
+      // Nếu bắt đầu bằng F + 6 chữ số
+      const match =
+        firstPart.match(
+          /^F\d{6}(.+)$/
+        );
 
-              // Chống quét lặp cùng một mã
-              if (
-                text === lastResult &&
-                now - lastScanTime < 1500
-              ) {
-                return;
-              }
+      if (match) {
 
-              lastResult = text;
-              lastScanTime = now;
+        return match[1];
 
-              result.innerText =
-                "Result: " + text;
+      }
 
-              beep();
+      /*
+        Nếu mã không theo dạng
+        F260824...
+        thì dùng phần trước dấu "-"
+        làm mã so sánh.
+      */
 
-              // Rung nếu thiết bị hỗ trợ
-              if (navigator.vibrate) {
-                navigator.vibrate(120);
-              }
-            }
+      return firstPart;
+
+    }
+
+
+    // =========================================
+    // HIỆN DÒNG 2 TRONG 15 GIÂY
+    // =========================================
+    function showLine2(text) {
+
+      line2.innerText = text;
+
+      if (line2Timer) {
+        clearTimeout(line2Timer);
+      }
+
+      line2Timer =
+        setTimeout(() => {
+
+          line2.innerText = "";
+
+        }, 15000);
+
+    }
+
+
+    // =========================================
+    // RESET
+    // =========================================
+    resetButton.addEventListener(
+      "click",
+      () => {
+
+        sampleProduct = "";
+
+        line1.innerText =
+          "Sản phẩm mẫu: Chưa có";
+
+        line2.innerText = "";
+
+        status.innerText =
+          "Đã RESET. Hãy quét sản phẩm mẫu.";
+
+        if (line2Timer) {
+
+          clearTimeout(
+            line2Timer
           );
 
-          // Lấy camera track
-          const stream =
-            video.srcObject;
+          line2Timer = null;
 
-          if (stream) {
-
-            const tracks =
-              stream.getVideoTracks();
-
-            if (tracks.length > 0) {
-
-              track = tracks[0];
-
-              const capabilities =
-                track.getCapabilities();
-
-              // Tự động đặt Zoom = 2.5x
-              if (capabilities.zoom) {
-
-                const maxZoom =
-                  capabilities.zoom.max;
-
-                const minZoom =
-                  capabilities.zoom.min || 1;
-
-                const zoom =
-                  Math.min(
-                    1.5,
-                    maxZoom
-                  );
-
-                const finalZoom =
-                  Math.max(
-                    zoom,
-                    minZoom
-                  );
-
-                await track.applyConstraints({
-                  advanced: [
-                    {
-                      zoom: finalZoom
-                    }
-                  ]
-                });
-              }
-            }
-          }
-
-          result.innerText =
-            "Đang quét QR hoặc mã vạch...";
-
-        } catch (error) {
-
-          console.log(error);
-
-          result.innerText =
-            "Không thể mở camera.";
         }
 
-      });
+      }
+    );
+
+
+    // =========================================
+    // MỞ CAMERA
+    // =========================================
+    document.getElementById("start")
+      .addEventListener(
+        "click",
+        async () => {
+
+          status.innerText =
+            "Đang mở camera...";
+
+          try {
+
+            if (
+              audioContext &&
+              audioContext.state ===
+              "suspended"
+            ) {
+
+              await audioContext.resume();
+
+            }
+
+            await codeReader
+              .decodeFromConstraints(
+                {
+                  video: {
+
+                    facingMode: {
+                      ideal: "environment"
+                    },
+
+                    width: {
+                      ideal: 1280
+                    },
+
+                    height: {
+                      ideal: 720
+                    }
+
+                  }
+                },
+
+                video,
+
+                (scanResult, error) => {
+
+                  if (!scanResult) {
+                    return;
+                  }
+
+                  const text =
+                    scanResult.getText();
+
+                  const now =
+                    Date.now();
+
+
+                  // Chống quét lặp
+                  if (
+                    text === lastResult &&
+                    now - lastScanTime <
+                    1500
+                  ) {
+
+                    return;
+
+                  }
+
+                  lastResult = text;
+                  lastScanTime = now;
+
+
+                  // Beep
+                  beep();
+
+
+                  // Rung
+                  if (
+                    navigator.vibrate
+                  ) {
+
+                    navigator.vibrate(120);
+
+                  }
+
+
+                  // =================================
+                  // LẦN QUÉT ĐẦU TIÊN
+                  // =================================
+                  if (!sampleProduct) {
+
+                    sampleProduct =
+                      getProductCode(text);
+
+                    line1.innerText =
+                      text;
+
+                    status.innerText =
+                      "Đã chọn sản phẩm mẫu.";
+
+                    return;
+
+                  }
+
+
+                  // =================================
+                  // QUÉT SẢN PHẨM TIẾP THEO
+                  // =================================
+                  const productCode =
+                    getProductCode(text);
+
+
+                  // CÙNG ĐƠN
+                  if (
+                    productCode ===
+                    sampleProduct
+                  ) {
+
+                    showLine2(text);
+
+                    status.innerText =
+                      "CÙNG ĐƠN ✓";
+
+                  }
+
+                  // KHÁC ĐƠN
+                  else {
+
+                    status.innerText =
+                      "Đã quét mã khác.";
+
+                  }
+
+                }
+              );
+
+
+            // Lấy camera track
+            const stream =
+              video.srcObject;
+
+            if (stream) {
+
+              const tracks =
+                stream.getVideoTracks();
+
+              if (tracks.length > 0) {
+
+                track = tracks[0];
+
+                const capabilities =
+                  track.getCapabilities();
+
+
+                // Zoom
+                if (
+                  capabilities.zoom
+                ) {
+
+                  const maxZoom =
+                    capabilities.zoom.max;
+
+                  const minZoom =
+                    capabilities.zoom.min ||
+                    1;
+
+                  const zoom =
+                    Math.min(
+                      1.5,
+                      maxZoom
+                    );
+
+                  const finalZoom =
+                    Math.max(
+                      zoom,
+                      minZoom
+                    );
+
+                  await track.applyConstraints(
+                    {
+                      advanced: [
+                        {
+                          zoom: finalZoom
+                        }
+                      ]
+                    }
+                  );
+
+                }
+
+              }
+
+            }
+
+            status.innerText =
+              "Đang quét QR hoặc mã vạch...";
+
+          } catch (error) {
+
+            console.log(error);
+
+            status.innerText =
+              "Không thể mở camera.";
+
+          }
+
+        }
+      );
+
   </script>
 
 </body>
